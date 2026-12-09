@@ -1,7 +1,7 @@
 import { loadEnvFile } from "node:process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readFile, writeFile, mkdir, rename } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rename, unlink } from "node:fs/promises";
 import { createServer } from "node:http";
 import wa from "whatsapp-web.js";
 import QRCode from "qrcode";
@@ -22,6 +22,15 @@ const root = dirname(fileURLToPath(import.meta.url));
 const local = join(root, ".local");
 await mkdir(local, { recursive: true, mode: 0o700 });
 const config = JSON.parse(await readFile(join(local, "config.json"), "utf8"));
+const pairRequestPath = join(local, "pair-number");
+let pairNumber = null;
+try {
+  pairNumber = (await readFile(pairRequestPath, "utf8")).trim();
+  if (!/^[1-9]\d{7,14}$/.test(pairNumber))
+    throw new Error("Invalid pairing phone number");
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
 loadEnvFile(resolve(root, "../../.env.local"));
 const url = new URL(process.env.DATABASE_URL);
 if (url.hostname.endsWith(".pooler.supabase.com")) url.port = "6543";
@@ -48,11 +57,20 @@ async function persist() {
 await persist();
 let status = "מתחבר לוואטסאפ…",
   qr = null,
+  pairingCode = null,
   group = null,
   running = false;
 const client = new wa.Client({
   authStrategy: new wa.LocalAuth({ dataPath: join(local, "auth") }),
   deviceName: "ScoreRush – התראות הטורניר",
+  ...(pairNumber
+    ? {
+        pairWithPhoneNumber: {
+          phoneNumber: pairNumber,
+          showNotification: true,
+        },
+      }
+    : {}),
   takeoverOnConflict: false,
   webVersionCache: { type: "local", path: join(local, "web-cache") },
   puppeteer: { headless: true },
@@ -124,7 +142,7 @@ const server = createServer((req, res) => {
   }
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.end(
-    `<!doctype html><html lang="he" dir="rtl"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="10"><title>חיבור וואטסאפ · ScoreRush</title><style>body{font:18px system-ui;background:#080b14;color:#f5f7fb;margin:0;padding:28px;line-height:1.7}main{max-width:600px;margin:auto;background:#161c2c;border:1px solid #303a50;border-radius:24px;padding:28px}h1{font-size:28px}img{width:280px;max-width:100%;border:14px solid white;border-radius:12px;box-sizing:border-box}small{color:#aebad0}b{color:#76d7ac}</style><main><h1>התראות הטורניר בוואטסאפ ⚽</h1><p><b>${escape(status)}</b></p>${qr ? '<p>בטלפון: וואטסאפ ← הגדרות ← מכשירים מקושרים ← קישור מכשיר. סרקו את הקוד:</p><img alt="קוד QR לקישור וואטסאפ" src="/qr.svg">' : ""}${group ? `<p>קבוצה: <strong>${escape(group.name)}</strong></p>` : ""}<p>תזכורות לפני משחקים, התפלגות ניחושים אחרי פתיחה, עדכוני שערים וכרטיסים כשיש נתוני לייב, וסיכום טבלה אחרי חישוב הניקוד.</p><small>החיבור חינמי ופועל מהמחשב הזה. המחשב צריך להישאר דלוק, מחובר לאינטרנט וער. ניסיון שליחה שלא אושר לא נשלח שוב אוטומטית כדי למנוע כפילות.</small><p>${Object.values(state.deliveries).filter((d) => d.status === "sent").length} שליחות אושרו · ${Object.values(state.deliveries).filter((d) => d.status === "uncertain").length} דורשות אימות בקבוצה</p></main></html>`,
+    `<!doctype html><html lang="he" dir="rtl"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="10"><title>חיבור וואטסאפ · ScoreRush</title><style>body{font:18px system-ui;background:#080b14;color:#f5f7fb;margin:0;padding:28px;line-height:1.7}main{max-width:600px;margin:auto;background:#161c2c;border:1px solid #303a50;border-radius:24px;padding:28px}h1{font-size:28px}img{width:280px;max-width:100%;border:14px solid white;border-radius:12px;box-sizing:border-box}small{color:#aebad0}b{color:#76d7ac}</style><main><h1>התראות הטורניר בוואטסאפ ⚽</h1><p><b>${escape(status)}</b></p>${qr ? '<p>בטלפון: וואטסאפ ← הגדרות ← מכשירים מקושרים ← קישור מכשיר. סרקו את הקוד:</p><img alt="קוד QR לקישור וואטסאפ" src="/qr.svg">' : ""}${pairingCode ? `<p>קוד קישור חד־פעמי: <strong>${escape(pairingCode)}</strong></p>` : ""}${group ? `<p>קבוצה: <strong>${escape(group.name)}</strong></p>` : ""}<p>תזכורות לפני משחקים, התפלגות ניחושים אחרי פתיחה, עדכוני שערים וכרטיסים כשיש נתוני לייב, וסיכום טבלה אחרי חישוב הניקוד.</p><small>החיבור חינמי ופועל מהמחשב הזה. המחשב צריך להישאר דלוק, מחובר לאינטרנט וער. ניסיון שליחה שלא אושר לא נשלח שוב אוטומטית כדי למנוע כפילות.</small><p>${Object.values(state.deliveries).filter((d) => d.status === "sent").length} שליחות אושרו · ${Object.values(state.deliveries).filter((d) => d.status === "uncertain").length} דורשות אימות בקבוצה</p></main></html>`,
   );
 });
 await new Promise((res, rej) => {
@@ -136,8 +154,18 @@ client.on("qr", async (code) => {
   status = "ממתין לסריקת QR מהטלפון";
   console.log("QR ready at http://127.0.0.1:4199");
 });
+client.on("code", async (code) => {
+  pairingCode = code;
+  qr = null;
+  status = "קוד קישור מוכן. הזינו אותו בטלפון דרך מכשירים מקושרים.";
+  await unlink(pairRequestPath).catch((error) => {
+    if (error.code !== "ENOENT") console.error("Pair request cleanup failed");
+  });
+  console.log("Pairing code ready at http://127.0.0.1:4199");
+});
 client.on("authenticated", () => {
   qr = null;
+  pairingCode = null;
   status = "הטלפון קושר. מאמת את קבוצת הטורניר…";
 });
 client.on("auth_failure", () => {
@@ -146,6 +174,7 @@ client.on("auth_failure", () => {
 client.on("disconnected", () => {
   group = null;
   qr = null;
+  pairingCode = null;
   status = "וואטסאפ התנתק. יש להפעיל מחדש ולקשר את הטלפון.";
 });
 async function scan() {
@@ -396,7 +425,32 @@ client.on("ready", async () => {
       client.info.me?._serialized,
       client.info.lid?._serialized,
     ].filter(Boolean);
-    if (!memberIds.some((id) => ownIds.includes(id))) {
+    let verified = memberIds.some((memberId) => ownIds.includes(memberId));
+    // A newly linked device can emit ready before group membership metadata
+    // and the account's LID/phone identifiers finish loading.
+    for (let attempt = 0; !verified && attempt < 5; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      verified = await client.pupPage.evaluate(
+        (groupId, knownOwnIds) => {
+          const collections = window.require("WAWebCollections");
+          const me = window.require("WAWebUserPrefsMeUser");
+          const members =
+            collections.Chat.get(groupId)
+              ?.groupMetadata?.participants?.getModelsArray()
+              .map((participant) => participant.id?._serialized)
+              .filter(Boolean) ?? [];
+          const own = [
+            ...knownOwnIds,
+            me.getMaybeMeLidUser()?._serialized,
+            me.getMaybeMePnUser()?._serialized,
+          ].filter(Boolean);
+          return members.some((memberId) => own.includes(memberId));
+        },
+        id,
+        ownIds,
+      );
+    }
+    if (!verified) {
       status =
         "החשבון קושר, אך לא אומתה החברות בקבוצה. נדרש אימות לפני הפעלת השליחה.";
       console.log("Group membership needs verification");
