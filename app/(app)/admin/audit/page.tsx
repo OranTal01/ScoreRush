@@ -58,6 +58,7 @@ function AuditEntryCard({ entry }: { entry: AuditLogEntry }) {
       {entry.type === "score_change" && (
         <p className="text-[var(--text-secondary)]">
           {content.entityLabels[entry.entity] ?? entry.entity}
+          {entry.participantName && <> · {entry.participantName}</>}
           {entry.match && (
             <>
               {" · "}

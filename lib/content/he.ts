@@ -169,7 +169,8 @@ export const bonuses = {
 
 export const groups = {
   title: "קבוצות",
-  groupLabel: (group: string) => group === "league" ? "שלב הליגה · 36 קבוצות" : `בית ${group}`,
+  groupLabel: (group: string) =>
+    group === "league" ? "שלב הליגה · 36 קבוצות" : `בית ${group}`,
   tableHeaders: {
     team: "קבוצה",
     played: "מש'",
@@ -572,10 +573,14 @@ export const auditLog = {
   notReversibleLabel: "לא ניתן לביטול",
   reversedAtLabel: "בוטל בתאריך",
 
-  entityLabels: { match: "משחק" } as Record<string, string>,
+  entityLabels: { match: "משחק", match_prediction: "הימור של משתתף" } as Record<
+    string,
+    string
+  >,
   fieldLabels: {
     regular_result: "תוצאה רגילה",
     winner: "מנצח/ת",
+    prediction: "הימור",
   } as Record<string, string>,
 
   winnerValueLabels: {

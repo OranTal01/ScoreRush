@@ -15,6 +15,7 @@ const items = [
   { href: "/admin", label: admin.overviewTitle },
   { href: "/admin/settings", label: "הגדרות" },
   { href: "/admin/participants", label: participantsAdmin.title },
+  { href: "/admin/predictions", label: "עדכון הימורים" },
   { href: "/admin/diagnostics", label: diagnostics.title },
   { href: "/admin/notifications", label: notificationCenter.title },
   { href: "/admin/audit", label: auditLog.title },
@@ -30,7 +31,7 @@ const items = [
  * as ad-hoc header links); this replaces that scattered, inconsistent set
  * with one nav that's identical everywhere.
  *
- * Deliberately lists only the four top-level admin screens. Drill-down
+ * Lists the top-level admin screens. Drill-down
  * detail pages (admin/diagnostics/[matchId], admin/overrides/[matchId]) are
  * reached via their own contextual back-links instead — same as how match
  * detail pages never render SubTabs either, only the top-level Predictions

@@ -146,6 +146,38 @@ describe("getAuditLog", () => {
     expect(queue.length).toBe(0);
   });
 
+  it("shows which participant and match an offline prediction changed", async () => {
+    queue.push([]);
+    queue.push([
+      {
+        id: "audit-pick",
+        createdAt: new Date("2026-12-09T09:00:00Z"),
+        actingAdminName: "Admin",
+        reason: "Sent before lock",
+        entity: "match_prediction",
+        entityId: "pick-1",
+        field: "prediction",
+        previousValue: null,
+        newValue: { home: 2, away: 1 },
+      },
+    ]);
+    queue.push([
+      {
+        id: "pick-1",
+        participantName: "Avishai",
+        homeTeamName: "Home",
+        awayTeamName: "Away",
+      },
+    ]);
+    expect(await getAuditLog("tournament-1")).toMatchObject([
+      {
+        entity: "match_prediction",
+        participantName: "Avishai",
+        match: { homeTeamName: "Home", awayTeamName: "Away" },
+      },
+    ]);
+  });
+
   it("sets match to null when a score-change row's match id has no matching label (defensive)", async () => {
     queue.push([]); // admin_overrides
     queue.push([

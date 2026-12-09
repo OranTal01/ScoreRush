@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { common, participantsAdmin as content } from "@/lib/content/he";
@@ -237,6 +238,12 @@ function ParticipantRow({
                 ? content.roleAdmin
                 : content.roleParticipant}
             </Pill>
+            <Link
+              href={`/admin/predictions?tournament=${tournamentId}&participant=${participant.id}`}
+              className="text-xs font-semibold text-[var(--interactive)]"
+            >
+              עדכון הימור שנשלח מחוץ לאתר
+            </Link>
           </div>
         </div>
 

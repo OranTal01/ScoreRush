@@ -24,12 +24,13 @@
  * tournament's rows.
  */
 import "server-only";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db/client";
 import { adminOverrides, scoreAuditLogs } from "@/lib/db/schema/audit";
 import { matches, teams } from "@/lib/db/schema/competition";
-import { users } from "@/lib/db/schema/identity";
+import { participants, users } from "@/lib/db/schema/identity";
+import { matchPredictions } from "@/lib/db/schema/predictions";
 
 export interface OverrideAuditEntry {
   type: "override";
@@ -62,6 +63,7 @@ export interface ScoreChangeAuditEntry {
    * exists — lets the UI show "Team A נגד Team B" instead of a bare UUID.
    * Null for any other entity, or if the match was somehow not found. */
   match: { homeTeamName: string; awayTeamName: string } | null;
+  participantName?: string | null;
 }
 
 export type AuditLogEntry = OverrideAuditEntry | ScoreChangeAuditEntry;
@@ -119,7 +121,17 @@ export async function getAuditLog(
         .map((row) => row.entityId),
     ),
   ];
-  const matchLabels = await getMatchLabels(matchEntityIds);
+  const predictionEntityIds = [
+    ...new Set(
+      scoreChangeRows
+        .filter((row) => row.entity === "match_prediction")
+        .map((row) => row.entityId),
+    ),
+  ];
+  const [matchLabels, predictionLabels] = await Promise.all([
+    getMatchLabels(matchEntityIds, tournamentId),
+    getPredictionLabels(predictionEntityIds, tournamentId),
+  ]);
 
   const overrideEntries: OverrideAuditEntry[] = overrideRows.map((row) => ({
     type: "override",
@@ -145,7 +157,15 @@ export async function getAuditLog(
       previousValue: row.previousValue,
       newValue: row.newValue,
       match:
-        row.entity === "match" ? (matchLabels.get(row.entityId) ?? null) : null,
+        row.entity === "match"
+          ? (matchLabels.get(row.entityId) ?? null)
+          : (predictionLabels.get(row.entityId)?.match ?? null),
+      ...(row.entity === "match_prediction"
+        ? {
+            participantName:
+              predictionLabels.get(row.entityId)?.participantName ?? null,
+          }
+        : {}),
     }),
   );
 
@@ -154,9 +174,58 @@ export async function getAuditLog(
   );
 }
 
+async function getPredictionLabels(ids: string[], tournamentId: string) {
+  if (!ids.length)
+    return new Map<
+      string,
+      {
+        participantName: string;
+        match: { homeTeamName: string; awayTeamName: string };
+      }
+    >();
+  const homeTeams = alias(teams, "prediction_audit_home");
+  const awayTeams = alias(teams, "prediction_audit_away");
+  const rows = await db
+    .select({
+      id: matchPredictions.id,
+      participantName: participants.displayName,
+      homeTeamName: homeTeams.name,
+      awayTeamName: awayTeams.name,
+    })
+    .from(matchPredictions)
+    .innerJoin(
+      participants,
+      eq(matchPredictions.participantId, participants.id),
+    )
+    .innerJoin(matches, eq(matchPredictions.matchId, matches.id))
+    .innerJoin(homeTeams, eq(matches.homeTeamId, homeTeams.id))
+    .innerJoin(awayTeams, eq(matches.awayTeamId, awayTeams.id))
+    .where(
+      and(
+        inArray(matchPredictions.id, ids),
+        eq(matches.tournamentId, tournamentId),
+        eq(participants.tournamentId, tournamentId),
+      ),
+    )
+    .limit(ids.length);
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        participantName: row.participantName,
+        match: {
+          homeTeamName: row.homeTeamName,
+          awayTeamName: row.awayTeamName,
+        },
+      },
+    ]),
+  );
+}
+
 /** Home/away team names for each of the given match ids that still exist. */
 async function getMatchLabels(
   matchIds: string[],
+  tournamentId: string,
 ): Promise<Map<string, { homeTeamName: string; awayTeamName: string }>> {
   if (matchIds.length === 0) return new Map();
 
@@ -172,7 +241,12 @@ async function getMatchLabels(
     .from(matches)
     .innerJoin(homeTeams, eq(matches.homeTeamId, homeTeams.id))
     .innerJoin(awayTeams, eq(matches.awayTeamId, awayTeams.id))
-    .where(inArray(matches.id, matchIds))
+    .where(
+      and(
+        inArray(matches.id, matchIds),
+        eq(matches.tournamentId, tournamentId),
+      ),
+    )
     // matchIds is already deduped by the caller, so this is just a defensive
     // cap, not a real pagination limit — mirrors the rest of this codebase's
     // query style (lib/sync/diagnostics.ts) of always terminating in .limit().
