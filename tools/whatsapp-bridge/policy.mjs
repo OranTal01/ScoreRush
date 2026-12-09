@@ -67,6 +67,76 @@ export function kickoffMessage(day, siteUrl) {
   return `עוד כ־10 דקות מתחילים משחקי מחזור ${day.matchday} ⚽\n\n${count} משחקים מתוכננים להיום. הניחושים למשחק הראשון נסגרים דקה לפני השריקה. מי שכבר מילא — זה הזמן לראות מה החברים בחרו ולהתכונן לערב המשחקים.\n\n${siteUrl}/predictions`;
 }
 
+/** A fresh kickoff window avoids publishing stale picks after a computer wakes. */
+export function distributionWindow(now, kickoff) {
+  const elapsed = +now - +kickoff;
+  return (
+    Number.isFinite(elapsed) && elapsed >= 2 * 60000 && elapsed <= 15 * 60000
+  );
+}
+
+export function distributionMessage(games, siteUrl) {
+  if (!games.length) return "";
+  const lines = ["📊 ככה החברים הימרו — אחרי תחילת המשחק", ""];
+  for (const game of games) {
+    const picks = game.picks.filter((pick) => Number(pick.count) > 0);
+    const total = picks.reduce((sum, pick) => sum + Number(pick.count), 0);
+    const outcomes = { home: 0, draw: 0, away: 0 };
+    for (const pick of picks) {
+      const side =
+        Number(pick.home) > Number(pick.away)
+          ? "home"
+          : Number(pick.home) < Number(pick.away)
+            ? "away"
+            : "draw";
+      outcomes[side] += Number(pick.count);
+    }
+    lines.push(`⚽ ${game.home} – ${game.away}`);
+    if (!total) {
+      lines.push("לא נשלחו ניחושים למשחק הזה.", "");
+      continue;
+    }
+    const percent = (count) => Math.round((count * 100) / total);
+    lines.push(
+      `${total} ניחושים · ${game.home} ${percent(outcomes.home)}% · תיקו ${percent(outcomes.draw)}% · ${game.away} ${percent(outcomes.away)}%`,
+    );
+    const mostCommon = [...picks].sort(
+      (a, b) =>
+        Number(b.count) - Number(a.count) ||
+        Number(a.home) - Number(b.home) ||
+        Number(a.away) - Number(b.away),
+    )[0];
+    lines.push(
+      `התוצאה הנפוצה: ${mostCommon.home}:${mostCommon.away} (${mostCommon.count})`,
+      "",
+    );
+  }
+  lines.push(`כל הניחושים והמשחקים: ${siteUrl}/predictions`);
+  return lines.join("\n");
+}
+
+export function liveEventMessage(event, siteUrl, earlierScores = []) {
+  if (!["goal", "score_change", "red_card"].includes(event.change?.kind))
+    return "";
+  const before = event.change.before?.score;
+  const after = event.change.after?.score;
+  const leader = (score) =>
+    !score || score.home === score.away
+      ? "draw"
+      : score.home > score.away
+        ? "home"
+        : "away";
+  const newLeader = leader(after);
+  const comeback =
+    event.change.kind === "goal" &&
+    newLeader !== "draw" &&
+    leader(before) !== newLeader &&
+    earlierScores.some(
+      (score) => leader(score) !== "draw" && leader(score) !== newLeader,
+    );
+  return `${comeback ? "🔥 מהפך! " : ""}${event.description}\n${siteUrl}/live`;
+}
+
 /** Persist intent before WhatsApp; uncertain attempts are never auto-retried. */
 export async function deliverOnce({
   key,

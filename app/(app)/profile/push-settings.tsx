@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { defaultPreferences } from "@/lib/notifications/policy";
 import type { PushPreferences } from "@/lib/db/schema/push";
 
@@ -32,6 +32,10 @@ export function PushSettings({
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [preferences, setPreferences] =
     useState<PushPreferences>(defaultPreferences);
+  const latestPreferences = useRef<PushPreferences>(defaultPreferences);
+  const savedPreferences = useRef<PushPreferences>(defaultPreferences);
+  const savingPreferences = useRef(false);
+  const [saving, setSaving] = useState(false);
   const [liveAccess, setLiveAccess] = useState("delayed");
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
@@ -74,7 +78,10 @@ export function PushSettings({
         setLiveAccess(config.liveAccess ?? "delayed");
         setSubscription(sub);
         if (saved?.preferences) {
-          setPreferences({ ...defaultPreferences, ...saved.preferences });
+          const restored = { ...defaultPreferences, ...saved.preferences };
+          latestPreferences.current = restored;
+          savedPreferences.current = restored;
+          setPreferences(restored);
           setEnabled(true);
         }
         setStatus(
@@ -103,6 +110,7 @@ export function PushSettings({
         }));
       setSubscription(sub);
       await request({ ...sub.toJSON(), preferences });
+      savedPreferences.current = latestPreferences.current;
       setEnabled(true);
       setStatus("ההתראות הופעלו במכשיר הזה. תוכלו לשלוח התראת בדיקה.");
     } catch {
@@ -115,18 +123,33 @@ export function PushSettings({
       setBusy(false);
     }
   }
-  async function update(next: PushPreferences) {
-    if (!subscription) return;
-    setBusy(true);
+  async function savePreferences() {
+    if (!subscription || savingPreferences.current) return;
+    savingPreferences.current = true;
+    setSaving(true);
     try {
-      await request({ ...subscription.toJSON(), preferences: next });
-      setPreferences(next);
+      while (
+        JSON.stringify(latestPreferences.current) !==
+        JSON.stringify(savedPreferences.current)
+      ) {
+        const next = latestPreferences.current;
+        await request({ ...subscription.toJSON(), preferences: next });
+        savedPreferences.current = next;
+      }
       setStatus("העדפות ההתראות נשמרו.");
     } catch (err) {
-      setStatus((err as Error).message);
+      setStatus(`${(err as Error).message} השינויים טרם נשמרו. נסו שוב.`);
     } finally {
-      setBusy(false);
+      savingPreferences.current = false;
+      setSaving(false);
     }
+  }
+  function update(key: keyof PushPreferences, checked: boolean) {
+    const next = { ...latestPreferences.current, [key]: checked };
+    latestPreferences.current = next;
+    setPreferences(next);
+    setStatus("שומר את העדפות ההתראות…");
+    void savePreferences();
   }
   async function disable() {
     if (!subscription) return;
@@ -152,14 +175,18 @@ export function PushSettings({
       >
         {status}
       </p>
-      {liveAccess === "delayed" && (
+      {liveAccess !== "events" && (
         <p className="mt-2 text-xs leading-6 text-[var(--text-muted)]">
-          התראות שערים וכרטיסים ממתינות להפעלת שירות הלייב בטורניר. תזכורות
-          וסיכומים זמינים כרגיל.
+          {liveAccess === "delayed"
+            ? "אפשר לבחור גם עדכוני שערים וכרטיסים, אך הם יישלחו רק כששירות הלייב יופעל בטורניר. תזכורות וסיכומים פעילים כרגיל."
+            : "אפשר לבחור עדכוני כרטיסים מראש; הם יישלחו רק אם יופעל ספק נתוני אירועים. עדכוני תוצאה זמינים כעת."}
         </p>
       )}
       {enabled ? (
         <div className="mt-3 space-y-2">
+          <p className="pt-2 text-xs font-semibold text-[var(--text-muted)]">
+            לפני המשחק ואחריו
+          </p>
           {(
             [
               {
@@ -169,7 +196,27 @@ export function PushSettings({
               { key: "summaries", label: "סיכום ערב המשחקים והטבלה" },
               { key: "kickoff", label: "תחילת ערב המשחקים" },
               { key: "finished", label: "סיום כל משחק" },
-              { key: "goals", label: "שערים ותיקוני תוצאה במשחקי הטורניר" },
+            ] as const
+          ).map((option) => (
+            <label
+              key={option.key}
+              className="flex min-h-11 items-center gap-3 text-sm"
+            >
+              <input
+                type="checkbox"
+                disabled={busy}
+                checked={!!preferences[option.key]}
+                onChange={(e) => update(option.key, e.target.checked)}
+              />
+              {option.label}
+            </label>
+          ))}
+          <p className="pt-2 text-xs font-semibold text-[var(--text-muted)]">
+            בזמן המשחק
+          </p>
+          {(
+            [
+              { key: "goals", label: "שערים ותיקוני תוצאה" },
               { key: "redCards", label: "כרטיסים אדומים ותיקוני דיווח" },
             ] as const
           ).map((option) => (
@@ -179,25 +226,25 @@ export function PushSettings({
             >
               <input
                 type="checkbox"
-                disabled={
-                  busy ||
-                  (option.key === "goals" && liveAccess === "delayed") ||
-                  (option.key === "redCards" && liveAccess !== "events")
-                }
+                disabled={busy}
                 checked={!!preferences[option.key]}
-                onChange={(e) =>
-                  void update({
-                    ...preferences,
-                    [option.key]: e.target.checked,
-                  })
-                }
+                onChange={(e) => update(option.key, e.target.checked)}
               />
-              {option.label}
+              <span>
+                {option.label}
+                {((option.key === "goals" && liveAccess === "delayed") ||
+                  (option.key === "redCards" && liveAccess !== "events")) && (
+                  <small className="block text-xs text-[var(--text-muted)]">
+                    ממתין להפעלת נתוני לייב
+                  </small>
+                )}
+              </span>
             </label>
           ))}
+          {saving && <p className="text-xs text-[var(--text-muted)]">שומר…</p>}
           <div className="flex flex-wrap gap-3 pt-2">
             <button
-              disabled={busy}
+              disabled={busy || saving}
               onClick={async () => {
                 setBusy(true);
                 try {
@@ -217,7 +264,7 @@ export function PushSettings({
               שליחת התראת בדיקה
             </button>
             <button
-              disabled={busy}
+              disabled={busy || saving}
               onClick={() => void disable()}
               className="min-h-11 px-3 text-sm text-[var(--text-secondary)]"
             >

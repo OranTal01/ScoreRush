@@ -10,8 +10,11 @@ import {
   eligibleDigest,
   deliverDigest,
   deliverOnce,
+  distributionMessage,
+  distributionWindow,
   kickoffMessage,
   kickoffWindow,
+  liveEventMessage,
   reminderMessage,
   reminderWindow,
 } from "./policy.mjs";
@@ -73,7 +76,8 @@ const sendGroupMessage = (id, body) =>
         (message.to === id || message.id?.remote === id) &&
         message.body === body &&
         message.id?._serialized
-      ) finish(null, message);
+      )
+        finish(null, message);
     };
     const timer = setTimeout(
       () => finish(sendError ?? new Error("Send timed out")),
@@ -120,7 +124,7 @@ const server = createServer((req, res) => {
   }
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.end(
-    `<!doctype html><html lang="he" dir="rtl"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="10"><title>חיבור וואטסאפ · ScoreRush</title><style>body{font:18px system-ui;background:#080b14;color:#f5f7fb;margin:0;padding:28px;line-height:1.7}main{max-width:600px;margin:auto;background:#161c2c;border:1px solid #303a50;border-radius:24px;padding:28px}h1{font-size:28px}img{width:280px;max-width:100%;border:14px solid white;border-radius:12px;box-sizing:border-box}small{color:#aebad0}b{color:#76d7ac}</style><main><h1>התראות הטורניר בוואטסאפ ⚽</h1><p><b>${escape(status)}</b></p>${qr ? '<p>בטלפון: וואטסאפ ← הגדרות ← מכשירים מקושרים ← קישור מכשיר. סרקו את הקוד:</p><img alt="קוד QR לקישור וואטסאפ" src="/qr.svg">' : ""}${group ? `<p>קבוצה: <strong>${escape(group.name)}</strong></p>` : ""}<p>תזכורת בערב שלפני כל יום משחקים, תזכורת בבוקר אם עדיין חסרים ניחושים, הודעת פתיחה כ־10 דקות לפני המשחק הראשון, וסיכום אחרי עדכון הניקוד.</p><small>החיבור חינמי ופועל מהמחשב הזה. המחשב צריך להישאר דלוק, מחובר לאינטרנט וער. ניסיון שליחה שלא אושר לא נשלח שוב אוטומטית כדי למנוע כפילות.</small><p>${Object.values(state.deliveries).filter((d) => d.status === "sent").length} שליחות אושרו · ${Object.values(state.deliveries).filter((d) => d.status === "uncertain").length} דורשות אימות בקבוצה</p></main></html>`,
+    `<!doctype html><html lang="he" dir="rtl"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="10"><title>חיבור וואטסאפ · ScoreRush</title><style>body{font:18px system-ui;background:#080b14;color:#f5f7fb;margin:0;padding:28px;line-height:1.7}main{max-width:600px;margin:auto;background:#161c2c;border:1px solid #303a50;border-radius:24px;padding:28px}h1{font-size:28px}img{width:280px;max-width:100%;border:14px solid white;border-radius:12px;box-sizing:border-box}small{color:#aebad0}b{color:#76d7ac}</style><main><h1>התראות הטורניר בוואטסאפ ⚽</h1><p><b>${escape(status)}</b></p>${qr ? '<p>בטלפון: וואטסאפ ← הגדרות ← מכשירים מקושרים ← קישור מכשיר. סרקו את הקוד:</p><img alt="קוד QR לקישור וואטסאפ" src="/qr.svg">' : ""}${group ? `<p>קבוצה: <strong>${escape(group.name)}</strong></p>` : ""}<p>תזכורות לפני משחקים, התפלגות ניחושים אחרי פתיחה, עדכוני שערים וכרטיסים כשיש נתוני לייב, וסיכום טבלה אחרי חישוב הניקוד.</p><small>החיבור חינמי ופועל מהמחשב הזה. המחשב צריך להישאר דלוק, מחובר לאינטרנט וער. ניסיון שליחה שלא אושר לא נשלח שוב אוטומטית כדי למנוע כפילות.</small><p>${Object.values(state.deliveries).filter((d) => d.status === "sent").length} שליחות אושרו · ${Object.values(state.deliveries).filter((d) => d.status === "uncertain").length} דורשות אימות בקבוצה</p></main></html>`,
   );
 });
 await new Promise((res, rej) => {
@@ -219,8 +223,95 @@ async function scan() {
           console.log(`Kickoff ${round.game_day}: ${result}`);
       }
     }
+    const started = await sql`select m.id, m.stage, m.matchday, m.kickoff,
+        home.short_name as home, away.short_name as away
+      from matches m
+      join teams home on home.id=m.home_team_id
+      join teams away on away.id=m.away_team_id
+      join tournaments t on t.id=m.tournament_id
+      where m.tournament_id=${config.tournamentId}
+        and m.kickoff between now()-interval '15 minutes' and now()-interval '2 minutes'
+        and m.lock_time<=now() and m.status not in ('cancelled','postponed')
+        and not (t.onboarding_open and (t.onboarding_closes_at is null or t.onboarding_closes_at>now())
+          and m.matchday<=t.onboarding_matchday
+          and m.stage in ('group','group_stage','league_stage'))
+      order by m.kickoff,m.id`;
+    const slots = new Map();
+    for (const game of started) {
+      if (!distributionWindow(new Date(), new Date(game.kickoff))) continue;
+      const key = `distribution:${game.stage}:${game.matchday}:${new Date(game.kickoff).toISOString()}`;
+      if (!slots.has(key)) slots.set(key, []);
+      slots.get(key).push(game);
+    }
+    for (const [key, games] of slots) {
+      if (state.deliveries[key]) continue;
+      const withPicks = [];
+      for (const game of games) {
+        const picks =
+          await sql`select predicted_home as home, predicted_away as away,
+            count(*)::int as count
+          from match_predictions
+          where match_id=${game.id} and is_default=false
+          group by predicted_home,predicted_away`;
+        withPicks.push({ ...game, picks });
+      }
+      const result = await deliverOnce({
+        key,
+        body: distributionMessage(
+          withPicks,
+          "https://scorerush-sigma.vercel.app",
+        ),
+        metadata: { kind: "distribution", games: games.map((game) => game.id) },
+        groupId: group.id._serialized,
+        state,
+        persist,
+        send: sendGroupMessage,
+      });
+      if (result !== "skipped") console.log(`Distribution ${key}: ${result}`);
+    }
+    const liveEvents =
+      await sql`select e.id,e.match_id,e.description,e.change,e.created_at
+      from live_match_events e
+      join matches m on m.id=e.match_id
+      join tournaments t on t.id=e.tournament_id
+      join tournament_providers p on p.tournament_id=e.tournament_id
+      join live_runtime r on r.provider=p.match_data_provider
+      where e.tournament_id=${config.tournamentId} and r.access<>'delayed'
+        and e.created_at>=${state.activatedAt}
+        and e.created_at between now()-interval '2 minutes' and now()
+        and e.change->>'kind' in ('goal','score_change','red_card')
+        and m.lock_time<=now()
+        and not (t.onboarding_open and (t.onboarding_closes_at is null or t.onboarding_closes_at>now())
+          and m.matchday<=t.onboarding_matchday
+          and m.stage in ('group','group_stage','league_stage'))
+      order by e.created_at,e.id`;
+    for (const event of liveEvents) {
+      const key = `live:${event.id}`;
+      if (state.deliveries[key]) continue;
+      const earlier =
+        event.change?.kind === "goal"
+          ? await sql`select change->'after'->'score' as score
+              from live_match_events
+              where match_id=${event.match_id} and created_at<${event.created_at}
+              order by created_at desc limit 30`
+          : [];
+      const result = await deliverOnce({
+        key,
+        body: liveEventMessage(
+          event,
+          "https://scorerush-sigma.vercel.app",
+          earlier.map((row) => row.score),
+        ),
+        metadata: { kind: "live", matchId: event.match_id },
+        groupId: group.id._serialized,
+        state,
+        persist,
+        send: sendGroupMessage,
+      });
+      if (result !== "skipped") console.log(`Live ${event.id}: ${result}`);
+    }
     const digests =
-      await sql`select id, day, body, published_at from tournament_digests where tournament_id=${config.tournamentId} and published_at>=${state.activatedAt} order by day`;
+      await sql`select id, "day", body, published_at from tournament_digests where tournament_id=${config.tournamentId} and published_at>=${state.activatedAt} order by "day"`;
     for (const digest of digests) {
       if (!eligibleDigest(digest, state)) continue;
       const result = await deliverDigest({

@@ -4,6 +4,9 @@ import {
   eligibleDigest,
   deliverDigest,
   deliverOnce,
+  distributionMessage,
+  distributionWindow,
+  liveEventMessage,
   reminderMessage,
   reminderWindow,
   kickoffWindow,
@@ -39,6 +42,68 @@ test("kickoff notice is available only in the ten minutes before first game", ()
   assert.match(
     kickoffMessage({ matchday: 4, games: 9 }, "https://example.com"),
     /9 משחקים/,
+  );
+});
+test("distribution is published only shortly after kickoff", () => {
+  const kickoff = new Date("2026-11-04T17:45:00Z");
+  assert.equal(
+    distributionWindow(new Date("2026-11-04T17:46:59Z"), kickoff),
+    false,
+  );
+  assert.equal(
+    distributionWindow(new Date("2026-11-04T17:47:00Z"), kickoff),
+    true,
+  );
+  assert.equal(
+    distributionWindow(new Date("2026-11-04T18:01:00Z"), kickoff),
+    false,
+  );
+  const body = distributionMessage(
+    [
+      {
+        home: "ריאל",
+        away: "ליברפול",
+        picks: [
+          { home: 2, away: 1, count: 3 },
+          { home: 0, away: 0, count: 1 },
+          { home: 1, away: 2, count: 2 },
+        ],
+      },
+    ],
+    "https://example.com",
+  );
+  assert.match(body, /ריאל 50% · תיקו 17% · ליברפול 33%/);
+  assert.match(body, /התוצאה הנפוצה: 2:1 \(3\)/);
+});
+test("live event copy distinguishes a goal and a red card", () => {
+  const goal = {
+    description: "⚽ שער לריאל!",
+    change: {
+      kind: "goal",
+      before: { score: { home: 0, away: 1 } },
+      after: { score: { home: 1, away: 1 } },
+    },
+  };
+  assert.match(liveEventMessage(goal, "https://example.com"), /שער לריאל/);
+  assert.match(liveEventMessage(goal, "https://example.com"), /\/live/);
+  const comeback = {
+    ...goal,
+    change: {
+      ...goal.change,
+      before: { score: { home: 1, away: 1 } },
+      after: { score: { home: 2, away: 1 } },
+    },
+  };
+  assert.match(
+    liveEventMessage(comeback, "https://example.com", [{ home: 0, away: 1 }]),
+    /מהפך/,
+  );
+  assert.match(
+    liveEventMessage(
+      { description: "🟥 כרטיס אדום", change: { kind: "red_card" } },
+      "https://example.com",
+    ),
+    /כרטיס אדום/,
   );
 });
 test("persists recipient and intent before send; never sends twice", async () => {
