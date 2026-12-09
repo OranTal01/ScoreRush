@@ -116,24 +116,23 @@ export function MatchesBrowser({
   const hasEditable = round.some((m) => canEditPrediction(m, now));
   return (
     <section className="flex min-w-0 flex-col gap-4" aria-label="רשימת המשחקים">
-      <div className="round-progress">
+      <div className="round-progress prediction-progress">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="eyebrow">
               {matchday === "all" ? "כל הניחושים" : `מחזור ${matchday}`}
             </p>
-            <h2 className="mt-1 text-xl font-extrabold">
+            <h2 className="mt-1 text-2xl font-extrabold">
               {progress.missing.length
                 ? progress.missing.length === 1
-                  ? "עוד ניחוש אחד ואתם מוכנים"
-                  : `עוד ${progress.missing.length} ניחושים ואתם מוכנים`
+                  ? "נשאר ניחוש אחד"
+                  : `נשארו ${progress.missing.length} ניחושים`
                 : progress.total && progress.saved === progress.total
                   ? "כל הניחושים מולאו ✓"
                   : "תוצאות המחזור"}
             </h2>
-            <p className="mt-2 text-xs text-[var(--text-secondary)]">
-              {progress.saved} מתוך {progress.total} משחקים מולאו · ניחוש
-              אוטומטי אינו נספר כמילוי
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">
+              {progress.saved} מתוך {progress.total} נשמרו
             </p>
           </div>
           {hasEditable && (
@@ -171,66 +170,74 @@ export function MatchesBrowser({
           </p>
         )}
       </div>
-      <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[var(--surface-card)] p-3 sm:p-4">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-          <label className="min-w-0">
-            <span className="sr-only">חיפוש קבוצה</span>
-            <input
-              value={query}
-              onChange={(event) =>
-                changeView(() => setQuery(event.target.value))
-              }
-              type="search"
-              placeholder="חיפוש קבוצה…"
-              className="h-12 w-full min-w-0 rounded-xl border border-white/10 bg-[var(--bg-elevated)] px-3 text-sm"
-            />
-          </label>
-          <label>
-            <span className="sr-only">מחזור</span>
-            <select
-              aria-label="מחזור"
-              value={matchday}
-              onChange={(event) =>
-                changeView(() => setMatchday(event.target.value))
-              }
-              className="h-12 max-w-32 rounded-xl border border-white/10 bg-[var(--bg-elevated)] ps-2 pe-8 text-sm"
-            >
-              <option value="all">כל המחזורים</option>
-              {matchdays.map((day) => (
-                <option key={day} value={day}>
-                  מחזור {day}
-                </option>
-              ))}
-            </select>
-          </label>
+      <details className="prediction-filters rounded-xl border border-white/10 px-4 py-3">
+        <summary className="cursor-pointer text-sm font-bold text-[var(--interactive)]">
+          חיפוש וסינון משחקים
+        </summary>
+        <div className="mt-4 flex flex-col gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <label className="min-w-0">
+              <span className="sr-only">חיפוש קבוצה</span>
+              <input
+                value={query}
+                onChange={(event) =>
+                  changeView(() => setQuery(event.target.value))
+                }
+                type="search"
+                placeholder="חיפוש קבוצה…"
+                className="h-12 w-full min-w-0 rounded-xl border border-white/10 bg-[var(--bg-elevated)] px-3 text-sm"
+              />
+            </label>
+            <label>
+              <span className="sr-only">מחזור</span>
+              <select
+                aria-label="מחזור"
+                value={matchday}
+                onChange={(event) =>
+                  changeView(() => setMatchday(event.target.value))
+                }
+                className="h-12 max-w-32 rounded-xl border border-white/10 bg-[var(--bg-elevated)] ps-2 pe-8 text-sm"
+              >
+                <option value="all">כל המחזורים</option>
+                {matchdays.map((day) => (
+                  <option key={day} value={day}>
+                    מחזור {day}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="grid grid-cols-3 gap-1" aria-label="סינון משחקים">
+            {(
+              [
+                { value: "all", label: "הכול" },
+                { value: "missing", label: "טרם ניחשתי" },
+                { value: "finished", label: "הסתיימו" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                aria-pressed={filter === item.value}
+                onClick={() => changeView(() => setFilter(item.value))}
+                className={`min-h-11 rounded-xl px-2 text-xs font-bold transition-colors ${filter === item.value ? "bg-[var(--interactive)]/15 text-[var(--interactive)]" : "text-[var(--text-secondary)] hover:bg-white/5"}`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="grid grid-cols-3 gap-1" aria-label="סינון משחקים">
-          {(
-            [
-              { value: "all", label: "הכול" },
-              { value: "missing", label: "טרם ניחשתי" },
-              { value: "finished", label: "הסתיימו" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              aria-pressed={filter === item.value}
-              onClick={() => changeView(() => setFilter(item.value))}
-              className={`min-h-11 rounded-xl px-2 text-xs font-bold transition-colors ${filter === item.value ? "bg-[var(--interactive)]/15 text-[var(--interactive)]" : "text-[var(--text-secondary)] hover:bg-white/5"}`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <p role="status" className="text-xs text-[var(--text-secondary)]">
+      </details>
+      <p
+        role="status"
+        className="text-sm font-semibold text-[var(--text-secondary)]"
+      >
         {announcement ? `${announcement} · ` : ""}
         {filtered.length} משחקים
         {matchday !== "all" ? ` · מחזור ${matchday}` : ""}
       </p>
       {filtered.length ? (
-        <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+        <div className="prediction-list grid min-w-0 gap-3 lg:grid-cols-2">
           {filtered.map((match) =>
             quick && canEditPrediction(match, now) ? (
               <QuickPrediction

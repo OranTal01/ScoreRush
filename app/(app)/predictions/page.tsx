@@ -73,9 +73,7 @@ export default async function PredictionsPage() {
     <div className="mx-auto flex w-full max-w-[960px] min-w-0 flex-col gap-5">
       <header>
         <h1 className="page-heading">המשחקים והניחושים</h1>
-        <p className="page-intro mt-2">
-          המחזור שלכם, במקום אחד. ממלאים, שומרים ונכנסים למרוץ.
-        </p>
+        <p className="page-intro mt-1">בחרו משחק, הכניסו תוצאה ושמרו.</p>
       </header>
       <SubTabs />
       {onboarding ? (
@@ -86,16 +84,21 @@ export default async function PredictionsPage() {
           {onboardingDeadline ? ` עד סוף ${onboardingDeadline}.` : "."}
         </p>
       ) : null}
-      <p className="text-xs leading-6 text-[var(--text-secondary)]">
-        משחקים עתידיים: אפשר לערוך עד {lockLabel} לפני הפתיחה. משחק ללא ניחוש
-        אינו מזכה בנקודות. הניקוד לפי 90 דקות ותוספת זמן, ללא הארכה ופנדלים.
-      </p>
-      <LiveLink />
       <MatchesBrowser
         key={current.participantId}
         matches={matches}
         draftScope={`${current.tournamentId}:${current.participantId}`}
       />
+      <LiveLink />
+      <details className="rounded-xl border border-white/10 px-4 py-3 text-sm text-[var(--text-secondary)]">
+        <summary className="cursor-pointer font-semibold text-[var(--text-primary)]">
+          איך הניחושים עובדים?
+        </summary>
+        <p className="mt-3 leading-6">
+          אפשר לערוך ניחוש עד {lockLabel} לפני פתיחת המשחק. משחק ללא ניחוש אינו
+          מזכה בנקודות. הניקוד לפי 90 דקות ותוספת זמן, ללא הארכה ופנדלים.
+        </p>
+      </details>
     </div>
   );
 }

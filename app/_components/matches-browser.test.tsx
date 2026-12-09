@@ -34,6 +34,7 @@ describe("match browsing", () => {
   beforeEach(() => localStorage.clear());
   it("restores device drafts after confirmed navigation", () => {
     render(<MatchesBrowser draftScope="test-cup:self" matches={[match]} />);
+    fireEvent.click(screen.getByText("חיפוש וסינון משחקים"));
     fireEvent.click(screen.getByRole("button", { name: "מילוי מהיר ⚡" }));
     fireEvent.change(
       screen.getByRole("textbox", { name: "שערים של Arsenal" }),
@@ -92,6 +93,7 @@ describe("match browsing", () => {
         ]}
       />,
     );
+    fireEvent.click(screen.getByText("חיפוש וסינון משחקים"));
     expect(screen.getByRole("status")).toHaveTextContent("1 משחקים · מחזור 1");
     fireEvent.change(screen.getByRole("combobox", { name: "מחזור" }), {
       target: { value: "all" },

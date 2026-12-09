@@ -94,65 +94,59 @@ export function HomeDashboard(props: HomeDashboardProps) {
     props.raceEntries.filter((p) => p.rank === props.rank).length > 1;
 
   return (
-    <div className="mx-auto flex max-w-[760px] flex-col gap-6 lg:max-w-none">
-      <section className="home-hero relative isolate overflow-hidden rounded-[28px] border border-white/10 p-5 sm:p-7 lg:p-8">
-        <div className="pitch-lines -z-10 hidden lg:block" aria-hidden />
+    <div className="home-dashboard mx-auto flex max-w-[1080px] flex-col gap-7 lg:gap-9">
+      <section className="home-hero home-focus relative isolate overflow-hidden rounded-[24px] border border-white/10 p-5 sm:p-7 lg:p-9">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-center lg:gap-10">
           <div className="min-w-0">
-            <p className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--gold)]">
+            <p className="mb-4 flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--gold)]">
               <span
                 className="h-1.5 w-1.5 rounded-full bg-current"
                 aria-hidden
               />
-              {props.tournamentName}
+              {props.tournamentName}{" "}
+              <span className="text-[var(--text-muted)]">/</span>{" "}
+              {props.roundLabel}
             </p>
             <p className="mb-1 text-sm text-[var(--text-secondary)]">
-              היי,{" "}
+              שלום,{" "}
               <bdi className="font-semibold text-[var(--text-primary)]">
                 {props.name}
               </bdi>
             </p>
-            <h1 className="text-[26px] leading-tight font-black tracking-tight sm:text-[38px] lg:text-[42px]">
+            <h1 className="max-w-[680px] text-[30px] leading-[1.18] font-black tracking-tight sm:text-[42px]">
               {missingPicks === null
-                ? "הכדור אצלכם."
+                ? "המשחק הבא כבר בדרך"
                 : missingPicks > 0
                   ? missingPicks === 1
-                    ? "עוד ניחוש אחד. ואז משחקים."
-                    : `עוד ${missingPicks} ניחושים. ואז משחקים.`
+                    ? "נשאר לכם ניחוש אחד"
+                    : `נשארו לכם ${missingPicks} ניחושים`
                   : progress &&
                       progress.matchesTotal > 0 &&
                       progress.matchesSaved === progress.matchesTotal
-                    ? "הניחושים בפנים. אתם במשחק."
-                    : "המרוץ ממשיך על הדשא."}
+                    ? "הניחושים מוכנים. עכשיו משחקים."
+                    : "המשחק הבא כבר בדרך"}
             </h1>
-            <p className="mt-3 text-xs font-bold text-[var(--interactive)]">
-              {props.roundLabel}
-            </p>
             <p className="mt-2 max-w-lg text-sm leading-6 text-[var(--text-secondary)]">
               {props.retrospective
-                ? "משלימים את הבחירות המקוריות ששלחתם, ונכנסים למרוץ של החבר׳ה."
-                : "עוד משחק, עוד הזדמנות לעלות בטבלה. מה הניחוש שלכם?"}
+                ? "השלימו את הבחירות המקוריות ששלחתם כדי להיכנס למרוץ."
+                : missingPicks !== null && missingPicks > 0
+                  ? "השלימו עכשיו כדי שלא תפספסו נקודות במחזור הקרוב."
+                  : "המשחקים, הניחושים והמרוץ של החבר׳ה במקום אחד."}
             </p>
             {props.deadline && (
               <div className="mt-3">
                 <Deadline at={props.deadline} />
               </div>
             )}
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1">
               <Link
                 href={props.predictionHref}
-                className="action-primary !px-3 sm:!px-5"
+                className="action-primary w-full sm:w-auto"
               >
                 {missingPicks !== null && missingPicks > 0
                   ? "להשלמת ניחושים"
                   : "למשחקים ולניחושים"}
                 <span aria-hidden>←</span>
-              </Link>
-              <Link
-                href="/rules"
-                className="flex min-h-11 items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-white"
-              >
-                חוקי הניקוד <span aria-hidden>←</span>
               </Link>
             </div>
           </div>
@@ -198,6 +192,112 @@ export function HomeDashboard(props: HomeDashboardProps) {
         </div>
       </section>
 
+      <section
+        aria-labelledby="next-match-heading"
+        className="home-next-match flex flex-col gap-3"
+      >
+        <div className="home-section-head">
+          <div>
+            <p className="home-section-index">01 / המשחק</p>
+            <h2 id="next-match-heading" className="text-xl font-extrabold">
+              {props.nextMatch?.status === "live"
+                ? "על הדשא עכשיו"
+                : "המשחק הקרוב"}
+            </h2>
+          </div>
+          <Link href="/predictions" className="home-text-link">
+            כל המשחקים ←
+          </Link>
+        </div>
+        {props.nextMatch ? (
+          <MatchCard match={props.nextMatch} />
+        ) : (
+          <EmptyState message="אין כרגע משחקים נוספים בלוח. התוצאות והניחושים הקודמים מחכים במסך המשחקים." />
+        )}
+      </section>
+
+      <section
+        aria-labelledby="your-picks-heading"
+        className="flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="home-section-index">02 / הבחירות שלכם</p>
+            <h2 id="your-picks-heading" className="text-xl font-extrabold">
+              מה נשאר לעשות?
+            </h2>
+          </div>
+          {props.onboardingOpen && <Pill tone="gold">תקופת הקליטה פתוחה</Pill>}
+        </div>
+        {props.onboardingOpen && (
+          <p className="text-xs leading-6 text-[var(--text-secondary)]">
+            מזינים את הבחירות המקוריות שכבר שלחתם בוואטסאפ. המשחקים של מחזור
+            הפתיחה, הדירוג והבונוסים פתוחים עד שהמנהל יסיים את הקליטה.
+          </p>
+        )}
+        <div className="home-task-list flex flex-col overflow-hidden rounded-2xl border border-white/10">
+          {tasks.map(({ href, title, Icon, saved, total, hint }, index) => {
+            const done =
+              total !== undefined &&
+              total > 0 &&
+              saved !== undefined &&
+              saved >= total;
+            return (
+              <Link
+                key={href}
+                href={href}
+                className="home-task-row group flex min-w-0 items-center gap-3 px-4 py-4 transition-colors hover:bg-white/5 sm:gap-5 sm:px-5"
+              >
+                <span className="text-xs font-bold text-[var(--text-muted)] tabular-nums">
+                  0{index + 1}
+                </span>
+                <Icon
+                  width={20}
+                  height={20}
+                  aria-hidden
+                  className={
+                    done ? "text-[var(--success)]" : "text-[var(--interactive)]"
+                  }
+                />
+                <span className="min-w-0 flex-1 text-sm font-bold sm:text-base">
+                  {title}
+                </span>
+                <span
+                  className={`text-xs ${done ? "text-[var(--success)]" : "text-[var(--text-secondary)]"}`}
+                >
+                  {done
+                    ? "הושלם ✓"
+                    : saved !== undefined && total !== undefined && total > 0
+                      ? `${saved} מתוך ${total} נשמרו`
+                      : hint}
+                </span>
+                <span
+                  aria-hidden
+                  className="text-[var(--interactive)] transition-transform group-hover:-translate-x-1"
+                >
+                  ←
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+        {!progress && (
+          <p role="status" className="text-xs text-[var(--text-secondary)]">
+            לא ניתן לטעון כרגע את ההתקדמות. אפשר להיכנס לכל מסך ולבדוק את
+            הבחירות השמורות.
+          </p>
+        )}
+      </section>
+
+      <div className="home-section-head">
+        <div>
+          <p className="home-section-index">03 / התחרות</p>
+          <h2 className="text-xl font-extrabold">המרוץ של החבר׳ה</h2>
+        </div>
+        <Link href="/leaderboard" className="home-text-link">
+          הטבלה המלאה ←
+        </Link>
+      </div>
       <LiveLink />
       <div className="grid gap-3 lg:grid-cols-2">
         <RaceCard entries={props.raceEntries} selfId={props.selfId} />
@@ -221,263 +321,165 @@ export function HomeDashboard(props: HomeDashboardProps) {
         </Link>
       </div>
 
-      <section
-        aria-labelledby="your-picks-heading"
-        className="flex flex-col gap-3"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="your-picks-heading" className="text-base font-bold">
-            הניחושים שלכם
-          </h2>
-          {props.onboardingOpen && <Pill tone="gold">תקופת הקליטה פתוחה</Pill>}
-        </div>
-        {props.onboardingOpen && (
-          <p className="text-xs leading-6 text-[var(--text-secondary)]">
-            מזינים את הבחירות המקוריות שכבר שלחתם בוואטסאפ. המשחקים של מחזור
-            הפתיחה, הדירוג והבונוסים פתוחים עד שהמנהל יסיים את הקליטה.
-          </p>
-        )}
-        <div className="grid grid-cols-3 gap-2 sm:gap-3">
-          {tasks.map(({ href, title, Icon, saved, total, hint }) => {
-            const done =
-              total !== undefined &&
-              total > 0 &&
-              saved !== undefined &&
-              saved >= total;
-            return (
-              <Link
-                key={href}
-                href={href}
-                className="group flex min-w-0 flex-col gap-3 rounded-2xl border border-white/10 bg-[var(--surface-card)] p-3 transition-colors hover:border-[var(--interactive)]/50 hover:bg-[var(--surface-card-2)] sm:p-4"
-              >
-                <span className="flex items-center justify-between gap-1">
-                  <Icon
-                    width={20}
-                    height={20}
-                    aria-hidden
-                    className={
-                      done
-                        ? "text-[var(--success)]"
-                        : "text-[var(--interactive)]"
-                    }
-                  />
-                  <span
-                    aria-hidden
-                    className="text-xs text-[var(--text-muted)]"
-                  >
-                    {done ? "✓" : "←"}
-                  </span>
-                </span>
-                <span className="text-xs leading-5 font-bold sm:text-sm">
-                  {title}
-                </span>
-                <span
-                  className={`text-[11px] leading-5 sm:text-xs ${done ? "text-[var(--success)]" : "text-[var(--text-secondary)]"}`}
-                >
-                  {done
-                    ? "הושלם ✓"
-                    : saved !== undefined && total !== undefined && total > 0
-                      ? `${saved} מתוך ${total} נשמרו`
-                      : hint}
-                </span>
-                {total !== undefined && total > 0 && saved !== undefined && (
-                  <span
-                    aria-hidden
-                    className="h-1 overflow-hidden rounded-full bg-white/5"
-                  >
-                    <span
-                      className={`block h-full rounded-full ${done ? "bg-[var(--success)]" : "bg-[var(--interactive)]"}`}
-                      style={{
-                        width: `${Math.min(100, (saved / total) * 100)}%`,
-                      }}
-                    />
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-        {!progress && (
-          <p role="status" className="text-xs text-[var(--text-secondary)]">
-            לא ניתן לטעון כרגע את ההתקדמות. אפשר להיכנס לכל מסך ולבדוק את
-            הבחירות השמורות.
-          </p>
-        )}
-      </section>
-
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <section className="flex flex-col gap-3">
-            <SectionHeader
-              title={
-                props.nextMatch?.status === "live"
-                  ? "על הדשא עכשיו"
-                  : "המשחק הבא"
-              }
-              action={
-                <Link
-                  href="/predictions"
-                  className="flex min-h-11 items-center text-xs font-semibold text-[var(--interactive)]"
-                >
-                  כל המשחקים ←
-                </Link>
-              }
-            />
-            {props.nextMatch ? (
-              <MatchCard match={props.nextMatch} />
-            ) : (
-              <EmptyState message="אין כרגע משחקים נוספים בלוח. התוצאות והניחושים הקודמים מחכים במסך המשחקים." />
-            )}
-          </section>
-          <section className="flex flex-col gap-3">
-            <SectionHeader title="התוצאות האחרונות" />
-            {props.recentResults.length > 0 ? (
-              <Card>
-                <ul className="divide-y divide-white/5">
-                  {props.recentResults.map((match) => (
-                    <li key={match.id}>
-                      <Link
-                        href={`/predictions/${match.id}`}
-                        className="flex flex-col gap-2 rounded-xl py-3 transition-colors hover:bg-white/[0.025]"
-                      >
-                        <span className="text-[11px] text-[var(--text-muted)]">
-                          {formatMatchTime(match.kickoff)}
-                        </span>
-                        <span
-                          dir="rtl"
-                          className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-xs font-bold sm:text-sm"
+      <details className="home-more rounded-2xl border border-white/10 px-4 py-4 sm:px-6">
+        <summary className="cursor-pointer text-sm font-bold">
+          תוצאות ונתונים נוספים
+        </summary>
+        <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-6">
+            <section className="flex flex-col gap-3">
+              <SectionHeader title="התוצאות האחרונות" />
+              {props.recentResults.length > 0 ? (
+                <Card>
+                  <ul className="divide-y divide-white/5">
+                    {props.recentResults.map((match) => (
+                      <li key={match.id}>
+                        <Link
+                          href={`/predictions/${match.id}`}
+                          className="flex flex-col gap-2 rounded-xl py-3 transition-colors hover:bg-white/[0.025]"
                         >
-                          <bdi className="min-w-0 [overflow-wrap:anywhere]">
-                            {match.homeTeam?.shortName ?? "טרם נקבע"}
-                          </bdi>
-                          {match.regularResult && (
-                            <ScorePair
-                              home={match.regularResult.home}
-                              away={match.regularResult.away}
-                              homeLabel={match.homeTeam?.shortName}
-                              awayLabel={match.awayTeam?.shortName}
-                              className="rounded-lg bg-white/5 px-3 py-1.5 text-base"
-                            />
+                          <span className="text-[11px] text-[var(--text-muted)]">
+                            {formatMatchTime(match.kickoff)}
+                          </span>
+                          <span
+                            dir="rtl"
+                            className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-xs font-bold sm:text-sm"
+                          >
+                            <bdi className="min-w-0 [overflow-wrap:anywhere]">
+                              {match.homeTeam?.shortName ?? "טרם נקבע"}
+                            </bdi>
+                            {match.regularResult && (
+                              <ScorePair
+                                home={match.regularResult.home}
+                                away={match.regularResult.away}
+                                homeLabel={match.homeTeam?.shortName}
+                                awayLabel={match.awayTeam?.shortName}
+                                className="rounded-lg bg-white/5 px-3 py-1.5 text-base"
+                              />
+                            )}
+                            <bdi className="min-w-0 text-end [overflow-wrap:anywhere]">
+                              {match.awayTeam?.shortName ?? "טרם נקבע"}
+                            </bdi>
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              ) : props.latestFinished ? (
+                <MatchCard match={props.latestFinished} />
+              ) : (
+                <EmptyState message="כאן יופיעו התוצאות אחרי שריקת הסיום." />
+              )}
+            </section>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-6">
+            <section className="flex flex-col gap-3">
+              <SectionHeader
+                title="המרוץ של החבר׳ה"
+                action={
+                  <Link
+                    href="/leaderboard"
+                    className="flex min-h-11 items-center text-xs font-semibold text-[var(--interactive)]"
+                  >
+                    לטבלה המלאה ←
+                  </Link>
+                }
+              />
+              <Card>
+                {props.leaders.length === 0 ? (
+                  <p className="py-4 text-sm text-[var(--text-secondary)]">
+                    הטבלה מחכה למשתתפים הראשונים.
+                  </p>
+                ) : (
+                  <ol className="flex flex-col gap-2">
+                    {props.leaders.map((entry) => (
+                      <li
+                        key={entry.id}
+                        className={`flex min-w-0 items-center gap-2 rounded-xl p-2.5 ${entry.self ? "bg-[var(--interactive)]/10" : ""}`}
+                      >
+                        <RankBadge rank={entry.rank} />
+                        <Avatar
+                          initials={entry.initials}
+                          rank={entry.rank}
+                          self={entry.self}
+                          size={32}
+                        />
+                        <span className="min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]">
+                          <bdi>{entry.name}</bdi>
+                          {entry.self && (
+                            <span className="ms-1 text-[10px] font-normal text-[var(--interactive)]">
+                              אתם
+                            </span>
                           )}
-                          <bdi className="min-w-0 text-end [overflow-wrap:anywhere]">
-                            {match.awayTeam?.shortName ?? "טרם נקבע"}
-                          </bdi>
                         </span>
-                      </Link>
+                        <span className="shrink-0 text-center">
+                          <span className="block text-lg font-extrabold text-[var(--gold)] tabular-nums">
+                            {entry.points}
+                          </span>
+                          <span className="block text-[10px] text-[var(--text-muted)]">
+                            נקודות
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </Card>
+            </section>
+
+            <Card className="flex flex-col gap-4">
+              <SectionHeader title="הכושר שלכם" />
+              {props.accuracyPercent === null ? (
+                <p className="text-xs leading-6 text-[var(--text-secondary)]">
+                  אחרי שהמשחקים יסתיימו, תוכלו לראות כאן את הדיוק ורצפי ההצלחות
+                  שלכם.
+                </p>
+              ) : (
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  {[
+                    {
+                      value: `${props.accuracyPercent}%`,
+                      label: "דיוק בתוצאות",
+                    },
+                    { value: props.exactStreak, label: "בול ברצף" },
+                    { value: props.correctStreak, label: "הצלחות ברצף" },
+                  ].map((stat) => (
+                    <div key={stat.label}>
+                      <span className="block text-xl font-extrabold text-[var(--interactive)] tabular-nums">
+                        {stat.value}
+                      </span>
+                      <span className="mt-1 block text-[11px] text-[var(--text-muted)]">
+                        {stat.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            {props.bonusLeaders.length > 0 && (
+              <Card className="flex flex-col gap-3">
+                <SectionHeader title="מובילים על הדשא" />
+                <ul className="space-y-3">
+                  {props.bonusLeaders.map((leader) => (
+                    <li key={leader.category} className="flex flex-col gap-1">
+                      <span className="text-[11px] text-[var(--text-secondary)]">
+                        {leader.category}
+                      </span>
+                      <bdi className="text-sm font-semibold">{leader.name}</bdi>
                     </li>
                   ))}
                 </ul>
-              </Card>
-            ) : props.latestFinished ? (
-              <MatchCard match={props.latestFinished} />
-            ) : (
-              <EmptyState message="כאן יופיעו התוצאות אחרי שריקת הסיום." />
-            )}
-          </section>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-6">
-          <section className="flex flex-col gap-3">
-            <SectionHeader
-              title="המרוץ של החבר׳ה"
-              action={
-                <Link
-                  href="/leaderboard"
-                  className="flex min-h-11 items-center text-xs font-semibold text-[var(--interactive)]"
-                >
-                  לטבלה המלאה ←
-                </Link>
-              }
-            />
-            <Card>
-              {props.leaders.length === 0 ? (
-                <p className="py-4 text-sm text-[var(--text-secondary)]">
-                  הטבלה מחכה למשתתפים הראשונים.
+                <p className="border-t border-white/5 pt-3 text-[11px] leading-5 text-[var(--text-muted)]">
+                  נתוני המשחקים מתעדכנים בסנכרון ועשויים להתעכב.
                 </p>
-              ) : (
-                <ol className="flex flex-col gap-2">
-                  {props.leaders.map((entry) => (
-                    <li
-                      key={entry.id}
-                      className={`flex min-w-0 items-center gap-2 rounded-xl p-2.5 ${entry.self ? "bg-[var(--interactive)]/10" : ""}`}
-                    >
-                      <RankBadge rank={entry.rank} />
-                      <Avatar
-                        initials={entry.initials}
-                        rank={entry.rank}
-                        self={entry.self}
-                        size={32}
-                      />
-                      <span className="min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]">
-                        <bdi>{entry.name}</bdi>
-                        {entry.self && (
-                          <span className="ms-1 text-[10px] font-normal text-[var(--interactive)]">
-                            אתם
-                          </span>
-                        )}
-                      </span>
-                      <span className="shrink-0 text-center">
-                        <span className="block text-lg font-extrabold text-[var(--gold)] tabular-nums">
-                          {entry.points}
-                        </span>
-                        <span className="block text-[10px] text-[var(--text-muted)]">
-                          נקודות
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </Card>
-          </section>
-
-          <Card className="flex flex-col gap-4">
-            <SectionHeader title="הכושר שלכם" />
-            {props.accuracyPercent === null ? (
-              <p className="text-xs leading-6 text-[var(--text-secondary)]">
-                אחרי שהמשחקים יסתיימו, תוכלו לראות כאן את הדיוק ורצפי ההצלחות
-                שלכם.
-              </p>
-            ) : (
-              <div className="grid grid-cols-3 gap-2 text-center">
-                {[
-                  { value: `${props.accuracyPercent}%`, label: "דיוק בתוצאות" },
-                  { value: props.exactStreak, label: "בול ברצף" },
-                  { value: props.correctStreak, label: "הצלחות ברצף" },
-                ].map((stat) => (
-                  <div key={stat.label}>
-                    <span className="block text-xl font-extrabold text-[var(--interactive)] tabular-nums">
-                      {stat.value}
-                    </span>
-                    <span className="mt-1 block text-[11px] text-[var(--text-muted)]">
-                      {stat.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              </Card>
             )}
-          </Card>
-
-          {props.bonusLeaders.length > 0 && (
-            <Card className="flex flex-col gap-3">
-              <SectionHeader title="מובילים על הדשא" />
-              <ul className="space-y-3">
-                {props.bonusLeaders.map((leader) => (
-                  <li key={leader.category} className="flex flex-col gap-1">
-                    <span className="text-[11px] text-[var(--text-secondary)]">
-                      {leader.category}
-                    </span>
-                    <bdi className="text-sm font-semibold">{leader.name}</bdi>
-                  </li>
-                ))}
-              </ul>
-              <p className="border-t border-white/5 pt-3 text-[11px] leading-5 text-[var(--text-muted)]">
-                נתוני המשחקים מתעדכנים בסנכרון ועשויים להתעכב.
-              </p>
-            </Card>
-          )}
+          </div>
         </div>
-      </div>
+      </details>
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-5 text-xs text-[var(--text-muted)]">
         <span dir="ltr" className="font-bold tracking-tight">
           Score<span className="text-[var(--interactive)]">Rush</span> · המשחק
