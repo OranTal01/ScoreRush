@@ -180,15 +180,15 @@ export async function listTournamentMatches(
       liveScore: m.live_score,
       homeTeam: toTeam(teamById.get(m.home_team_id)),
       awayTeam: toTeam(teamById.get(m.away_team_id)),
-      ownPrediction: prediction
-        ? {
-            ...(prediction.is_default ? { isDefault: true } : {}),
-            predictedHome: prediction.predicted_home,
-            predictedAway: prediction.predicted_away,
-            pointsEarned: prediction.points_earned,
-            outcome: prediction.outcome,
-          }
-        : null,
+      ownPrediction:
+        prediction && !prediction.is_default
+          ? {
+              predictedHome: prediction.predicted_home,
+              predictedAway: prediction.predicted_away,
+              pointsEarned: prediction.points_earned,
+              outcome: prediction.outcome,
+            }
+          : null,
     };
   });
 }

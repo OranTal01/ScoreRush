@@ -103,6 +103,7 @@ export async function readLiveView(
     home: p.predicted_home,
     away: p.predicted_away,
     points: p.points_earned,
+    isDefault: p.is_default,
   }));
   const projection = projectStandings(
     (totals.data ?? []).map(
@@ -144,13 +145,15 @@ export async function readLiveView(
       details?.regulationScore &&
       fresh &&
       !retrospective &&
+      pick &&
+      !pick.is_default &&
       Date.parse(m.lock_time) <= now &&
       m.normalization_status === "normalized"
         ? scoreMatchPrediction(
             details.regulationScore,
             {
-              home: pick?.predicted_home ?? 0,
-              away: pick?.predicted_away ?? 0,
+              home: pick.predicted_home,
+              away: pick.predicted_away,
             },
             rules,
           )
@@ -172,13 +175,14 @@ export async function readLiveView(
       details,
       syncedAt: m.last_synced_at,
       retrospective,
-      ownPrediction: eligible.some((e) => e.id === m.id)
-        ? {
-            home: pick?.predicted_home ?? 0,
-            away: pick?.predicted_away ?? 0,
-            isDefault: !pick || pick.is_default,
-          }
-        : null,
+      ownPrediction:
+        eligible.some((e) => e.id === m.id) && pick && !pick.is_default
+          ? {
+              home: pick.predicted_home,
+              away: pick.predicted_away,
+              isDefault: false,
+            }
+          : null,
       temporaryPoints: preview?.points ?? null,
       temporaryOutcome: preview?.outcome ?? null,
       stale: m.status === "live" && !fresh,

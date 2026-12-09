@@ -37,9 +37,9 @@ export async function readFriendsPredictions(
     return {
       id: member.id,
       name: member.display_name,
-      home: p?.predicted_home ?? null,
-      away: p?.predicted_away ?? null,
-      points: p?.points_earned ?? null,
+      home: p && !p.is_default ? p.predicted_home : null,
+      away: p && !p.is_default ? p.predicted_away : null,
+      points: p && !p.is_default ? p.points_earned : null,
       isDefault: p?.is_default ?? false,
     };
   });

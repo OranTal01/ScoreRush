@@ -67,7 +67,7 @@ export default async function RulesPage() {
           {tournament?.match_lock_minutes === 1
             ? "דקה"
             : `${tournament?.match_lock_minutes ?? 5} דקות`}{" "}
-          לפני הפתיחה. ללא ניחוש, ברירת המחדל היא 0–0.
+          לפני הפתיחה. משחק ללא ניחוש אינו מזכה בנקודות.
         </p>
         {tournament?.onboarding_open && (
           <p className="text-[var(--gold)]">

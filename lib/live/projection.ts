@@ -21,6 +21,7 @@ export type ProjectionPick = {
   home: number;
   away: number;
   points: number | null;
+  isDefault?: boolean;
 };
 export function projectStandings(
   members: (StandingsInput & { name: string })[],
@@ -44,11 +45,10 @@ export function projectStandings(
         (p) =>
           p.participantId === member.participantId && p.matchId === match.id,
       );
-      // Missing picks follow the existing tournament rule, 0–0. Never change or
-      // persist a prediction or authoritative score as part of this preview.
+      if (!pick || pick.isDefault) continue;
       const points = scoreMatchPrediction(
         match.regulationScore!,
-        { home: pick?.home ?? 0, away: pick?.away ?? 0 },
+        { home: pick.home, away: pick.away },
         rules,
       ).points;
       delta.set(

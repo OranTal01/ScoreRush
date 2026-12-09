@@ -86,28 +86,21 @@ export async function captureRoundHistory(
     });
     const record = records.find((r) => r.roundKey === round.key);
     if (!record) {
-      await tx
-        .insert(roundHistory)
-        .values({
-          tournamentId,
-          roundKey: round.key,
-          label: round.label,
-          trackedOpen: !settled,
-        });
+      await tx.insert(roundHistory).values({
+        tournamentId,
+        roundKey: round.key,
+        label: round.label,
+        trackedOpen: !settled,
+      });
       continue;
     }
     const playedIds = new Set(
       round.matches.filter((m) => m.status !== "cancelled").map((m) => m.id),
     );
     const picks = predictions.filter((p) => playedIds.has(p.matchId));
-    const scored = new Set(
-      picks
-        .filter((p) => p.points !== null)
-        .map((p) => `${p.participantId}:${p.matchId}`),
-    );
-    const fullyScored = members.every((p) =>
-      [...playedIds].every((id) => scored.has(`${p.id}:${id}`)),
-    );
+    // A missing prediction contributes zero; only submitted picks still
+    // awaiting scoring should postpone the round snapshot.
+    const fullyScored = picks.every((pick) => pick.points !== null);
     if (
       !shouldCaptureRound(
         record.trackedOpen,

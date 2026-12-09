@@ -182,7 +182,7 @@ export function assertCompatibleSettings(
     throw new SettingsError("תקופת הקליטה כבר נסגרה. לא ניתן לפתוח אותה מחדש.");
   if (old.onboardingOpen && !after.onboardingOpen)
     throw new SettingsError(
-      "סגירת הקליטה מתבצעת בכפתור הייעודי, כדי להשלים ניחושי ברירת מחדל.",
+      "סגירת הקליטה מתבצעת בכפתור הייעודי, כדי לנעול את תקופת ההשלמה.",
     );
   if (
     before.counts.rankings > 0 &&
@@ -338,13 +338,11 @@ export async function writeTournamentSettings(
           oldCategory.type !== cat.type
         ) {
           await tx.delete(bonusStats).where(eq(bonusStats.categoryId, id));
-          await tx
-            .insert(systemEvents)
-            .values({
-              tournamentId: input.tournamentId,
-              type: `bonus_snapshot:${id}`,
-              payload: null,
-            });
+          await tx.insert(systemEvents).values({
+            tournamentId: input.tournamentId,
+            type: `bonus_snapshot:${id}`,
+            payload: null,
+          });
         }
         if (oldCategory.resolvesAt !== cat.resolvesAt)
           await tx
@@ -374,13 +372,11 @@ export async function writeTournamentSettings(
             .set({ points: slot.points, slotIndex: index + 1 })
             .where(eq(bonusSlots.id, slot.id));
         else
-          await tx
-            .insert(bonusSlots)
-            .values({
-              categoryId: id,
-              points: slot.points,
-              slotIndex: index + 1,
-            });
+          await tx.insert(bonusSlots).values({
+            categoryId: id,
+            points: slot.points,
+            slotIndex: index + 1,
+          });
       }
     }
     const removed = before.settings.categories
@@ -406,27 +402,23 @@ export async function writeTournamentSettings(
       );
     await tx.delete(prizes).where(eq(prizes.tournamentId, input.tournamentId));
     if (input.prizes.length)
-      await tx
-        .insert(prizes)
-        .values(
-          input.prizes.map((description, i) => ({
-            tournamentId: input.tournamentId,
-            rank: i + 1,
-            description,
-          })),
-        );
-    await tx
-      .insert(scoreAuditLogs)
-      .values({
-        tournamentId: input.tournamentId,
-        entity: "tournament_settings",
-        entityId: input.tournamentId,
-        field: "settings",
-        previousValue: before.settings,
-        newValue: input,
-        reason,
-        actingUserId: userId,
-      });
+      await tx.insert(prizes).values(
+        input.prizes.map((description, i) => ({
+          tournamentId: input.tournamentId,
+          rank: i + 1,
+          description,
+        })),
+      );
+    await tx.insert(scoreAuditLogs).values({
+      tournamentId: input.tournamentId,
+      entity: "tournament_settings",
+      entityId: input.tournamentId,
+      field: "settings",
+      previousValue: before.settings,
+      newValue: input,
+      reason,
+      actingUserId: userId,
+    });
     // Rules, points and standings commit together, or all roll back.
     await recomputeTournamentScores(input.tournamentId, tx);
     await captureLeaderboardSnapshot(input.tournamentId, tx);
@@ -451,13 +443,11 @@ export async function removeTournament(
     if (!t || name !== t.name)
       throw new SettingsError("שם הטורניר אינו תואם. לא בוצעה מחיקה.");
     // Keep a platform-level audit record after the tournament cascade.
-    await tx
-      .insert(systemEvents)
-      .values({
-        tournamentId: null,
-        type: "tournament_deleted",
-        payload: { tournamentId, name: t.name, actingUserId: userId },
-      });
+    await tx.insert(systemEvents).values({
+      tournamentId: null,
+      type: "tournament_deleted",
+      payload: { tournamentId, name: t.name, actingUserId: userId },
+    });
     await tx.delete(tournaments).where(eq(tournaments.id, tournamentId));
   });
 }

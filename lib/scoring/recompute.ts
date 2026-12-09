@@ -177,6 +177,18 @@ async function recomputeMatchPredictions(
     const match = matchById.get(prediction.matchId);
     if (!match) continue;
 
+    // Legacy automatic 0-0 rows may still exist until the migration runs.
+    // Never award points for a pick the participant did not submit.
+    if (prediction.isDefault) {
+      if (prediction.pointsEarned !== null || prediction.outcome !== null) {
+        await store
+          .update(matchPredictions)
+          .set({ pointsEarned: null, outcome: null })
+          .where(eq(matchPredictions.id, prediction.id));
+      }
+      continue;
+    }
+
     const result = scoreMatch(
       match,
       { home: prediction.predictedHome, away: prediction.predictedAway },

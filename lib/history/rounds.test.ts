@@ -64,5 +64,11 @@ describe("round history", () => {
     const c = { ...b, id: "c", rank: 3 };
     expect(roundWinners([a, b, c]).map((p) => p.id)).toEqual(["b", "c"]);
     expect(roundWinners([])).toEqual([]);
+    expect(
+      roundWinners([
+        { ...a, roundPoints: 0 },
+        { ...b, roundPoints: 0 },
+      ]),
+    ).toEqual([]);
   });
 });

@@ -113,6 +113,13 @@
       "when": 1793778000000,
       "tag": "0015_auto_prediction_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796803200000,
+      "tag": "0016_no_missing_prediction_defaults",
+      "breakpoints": true
     }
   ]
 }

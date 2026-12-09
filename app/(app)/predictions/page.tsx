@@ -87,8 +87,8 @@ export default async function PredictionsPage() {
         </p>
       ) : null}
       <p className="text-xs leading-6 text-[var(--text-secondary)]">
-        משחקים עתידיים: אפשר לערוך עד {lockLabel} לפני הפתיחה. ללא ניחוש ייחשב
-        0–0. הניקוד לפי 90 דקות ותוספת זמן, ללא הארכה ופנדלים.
+        משחקים עתידיים: אפשר לערוך עד {lockLabel} לפני הפתיחה. משחק ללא ניחוש
+        אינו מזכה בנקודות. הניקוד לפי 90 דקות ותוספת זמן, ללא הארכה ופנדלים.
       </p>
       <LiveLink />
       <MatchesBrowser

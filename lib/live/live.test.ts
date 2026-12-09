@@ -185,7 +185,7 @@ describe("provisional standings", () => {
     expect(result.standings.find((p) => p.id === "b")?.officialRank).toBe(2);
     expect(JSON.stringify({ members, picks })).toBe(original);
   });
-  it("does not double-count already-stored points or ignore the 0–0 default", () => {
+  it("does not double-count saved points or award points for missing picks", () => {
     const result = projectStandings(
       members,
       [{ ...match, regulationScore: { home: 0, away: 0 } }],
@@ -193,7 +193,24 @@ describe("provisional standings", () => {
       rules,
     );
     expect(result.standings.find((p) => p.id === "a")?.temporaryPoints).toBe(0);
-    expect(result.standings.find((p) => p.id === "b")?.temporaryPoints).toBe(9);
+    expect(result.standings.find((p) => p.id === "b")?.temporaryPoints).toBe(0);
+    expect(
+      projectStandings(
+        members,
+        [{ ...match, regulationScore: { home: 0, away: 0 } }],
+        [
+          {
+            matchId: "m",
+            participantId: "b",
+            home: 0,
+            away: 0,
+            points: null,
+            isDefault: true,
+          },
+        ],
+        rules,
+      ).standings.find((p) => p.id === "b")?.temporaryPoints,
+    ).toBe(0);
   });
   it("excludes open, retrospective, finished, missing and stale results", () => {
     for (const invalid of [

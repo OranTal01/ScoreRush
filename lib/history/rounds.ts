@@ -90,5 +90,6 @@ export function shouldCaptureRound(
 export function roundWinners(standings: RoundStanding[]) {
   if (!standings.length) return [];
   const best = Math.max(...standings.map((p) => p.roundPoints));
+  if (best <= 0) return [];
   return standings.filter((p) => p.roundPoints === best);
 }

@@ -13,7 +13,7 @@ export function CloseOnboardingForm({
       <label className="flex items-start gap-2 text-xs leading-5">
         <input className="mt-1" type="checkbox" name="confirm" required />
         סיימנו לקלוט את הניחושים. אני מאשר לנעול את ניחושי הפתיחה, הדירוג
-        והבונוסים ולמלא 0–0 במשחקים שכבר ננעלו ונשארו ללא ניחוש.
+        והבונוסים. משחקים שכבר ננעלו ונשארו ללא ניחוש לא יזכו בנקודות.
       </label>
       <button
         disabled={pending}

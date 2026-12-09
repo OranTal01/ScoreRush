@@ -90,6 +90,15 @@ describe("recomputeTournamentScores", () => {
         predictedHome: 2,
         predictedAway: 1,
       },
+      {
+        id: "mp-default",
+        matchId: "m1",
+        predictedHome: 0,
+        predictedAway: 0,
+        isDefault: true,
+        pointsEarned: 9,
+        outcome: "exact",
+      },
     ]);
     // group stage incomplete -> recomputeGroupPredictions returns early,
     // no group_predictions select happens.
@@ -133,6 +142,12 @@ describe("recomputeTournamentScores", () => {
 
     const matchUpdate = updateCalls.find((c) => c.table === matchPredictions);
     expect(matchUpdate?.values).toEqual({ pointsEarned: 9, outcome: "exact" });
+    expect(
+      updateCalls.filter((c) => c.table === matchPredictions),
+    ).toContainEqual({
+      table: matchPredictions,
+      values: { pointsEarned: null, outcome: null },
+    });
 
     expect(updateCalls.some((c) => c.table === groupPredictions)).toBe(false);
 

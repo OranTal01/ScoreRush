@@ -83,11 +83,11 @@ export function FriendsPredictions({
               </bdi>
               {(p.isDefault || p.home === null) && (
                 <span className="text-[11px] text-[var(--text-muted)]">
-                  {p.isDefault ? "ברירת מחדל · לא נשלח ניחוש" : "לא נשלח ניחוש"}
+                  לא נשלח ניחוש
                 </span>
               )}
             </div>
-            {p.home !== null && p.away !== null && (
+            {!p.isDefault && p.home !== null && p.away !== null && (
               <ScorePair
                 home={p.home}
                 away={p.away}

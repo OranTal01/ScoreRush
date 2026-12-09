@@ -162,7 +162,7 @@ export default async function MatchDetailPage({
       .eq("match_id", matchId)
       .eq("participant_id", participant.id)
       .maybeSingle<PredictionRow>();
-    prediction = data ?? null;
+    prediction = data && !data.is_default ? data : null;
   }
 
   const retrospective = allowsRetrospectiveEntry(match.tournaments, match);

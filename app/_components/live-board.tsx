@@ -273,9 +273,7 @@ export function LiveBoard({ initial }: { initial: LiveView }) {
                     className={`flex flex-wrap items-center justify-between gap-3 rounded-xl p-3 text-sm ${game.temporaryOutcome === "exact" && !stale ? "bg-[var(--success)]/10 text-[var(--success)]" : "bg-white/5"}`}
                   >
                     <span>
-                      {game.ownPrediction.isDefault
-                        ? "ברירת מחדל · לא נשלח ניחוש"
-                        : "הניחוש שלכם"}{" "}
+                      {"הניחוש שלכם"}{" "}
                       <ScorePair
                         home={game.ownPrediction.home}
                         away={game.ownPrediction.away}

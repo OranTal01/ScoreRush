@@ -21,6 +21,8 @@ Example (unchanged from the legacy rules): if the actual result is 3–2 and a p
 
 All four values are per-tournament `scoring_rules` fields, editable by the tournament admin before rules are locked (see §9).
 
+A match without a prediction submitted by the participant earns no points. It is not treated as a 0–0 prediction, even when the actual match ends in a draw. A 0–0 submitted by the participant remains a normal prediction and is scored under the rules above.
+
 ## 3. Knockout-specific rules
 
 - Match prediction scoring uses **only the result after 90 minutes plus stoppage time**.

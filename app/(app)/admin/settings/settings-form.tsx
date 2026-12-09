@@ -280,7 +280,7 @@ export function SettingsForm({ view }: { view: SettingsView }) {
             </label>
             <p className="text-xs leading-6 text-[var(--text-secondary)]">
               הניקוד מחושב לפי 90 דקות ותוספת זמן, ללא הארכה ופנדלים. ניחוש חסר
-              הוא 0–0. שינוי מרווח הנעילה חל רק על משחקים שטרם ננעלו.
+              אינו מזכה בנקודות. שינוי מרווח הנעילה חל רק על משחקים שטרם ננעלו.
             </p>
           </Card>
           <Card className="space-y-4">
@@ -634,7 +634,8 @@ export function SettingsForm({ view }: { view: SettingsView }) {
                 </label>
                 <p className="text-xs leading-6 text-[var(--text-secondary)]">
                   בזמן הקליטה פתוחים גם הבונוסים והדירוגים. סגירת הקליטה נעשית
-                  בנפרד, בטבלת המשתתפים בהמשך המסך, ומשלימה ניחושים חסרים ב־0–0.
+                  בנפרד, בטבלת המשתתפים בהמשך המסך. משחקים ללא ניחוש לא יזכו
+                  בנקודות.
                 </p>
               </>
             )}

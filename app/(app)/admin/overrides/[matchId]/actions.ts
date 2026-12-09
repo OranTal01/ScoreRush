@@ -17,7 +17,10 @@ import {
   type RecalculationPreview,
 } from "@/lib/scoring/recalculation-preview";
 import type { StandingsInput } from "@/lib/scoring/leaderboard";
-import { DEFAULT_SCORING_RULES, recomputeTournamentScores } from "@/lib/scoring/recompute";
+import {
+  DEFAULT_SCORING_RULES,
+  recomputeTournamentScores,
+} from "@/lib/scoring/recompute";
 import {
   captureLeaderboardSnapshot,
   sumBonusPoints,
@@ -59,11 +62,7 @@ import {
  */
 
 export type OverridesErrorCode =
-  | "invalid_input"
-  | "unauthenticated"
-  | "not_admin"
-  | "not_found"
-  | "generic";
+  "invalid_input" | "unauthenticated" | "not_admin" | "not_found" | "generic";
 
 type AdminCheckResult =
   | { ok: true; userId: string }
@@ -131,54 +130,64 @@ export async function previewMatchCorrection(
     .limit(1);
   if (!matchRow) return { status: "error", code: "not_found" };
 
-  const [rulesRows, predictionRows, tournamentParticipants] = await Promise.all([
-    db
-      .select()
-      .from(scoringRules)
-      .where(eq(scoringRules.tournamentId, tournamentId))
-      .limit(1),
-    db
-      .select({
-        participantId: matchPredictions.participantId,
-        predictedHome: matchPredictions.predictedHome,
-        predictedAway: matchPredictions.predictedAway,
-        pointsEarned: matchPredictions.pointsEarned,
-      })
-      .from(matchPredictions)
-      .where(eq(matchPredictions.matchId, matchId)),
-    db
-      .select({ id: participants.id, displayName: participants.displayName })
-      .from(participants)
-      .where(eq(participants.tournamentId, tournamentId)),
-  ]);
+  const [rulesRows, predictionRows, tournamentParticipants] = await Promise.all(
+    [
+      db
+        .select()
+        .from(scoringRules)
+        .where(eq(scoringRules.tournamentId, tournamentId))
+        .limit(1),
+      db
+        .select({
+          participantId: matchPredictions.participantId,
+          predictedHome: matchPredictions.predictedHome,
+          predictedAway: matchPredictions.predictedAway,
+          pointsEarned: matchPredictions.pointsEarned,
+          isDefault: matchPredictions.isDefault,
+        })
+        .from(matchPredictions)
+        .where(eq(matchPredictions.matchId, matchId)),
+      db
+        .select({ id: participants.id, displayName: participants.displayName })
+        .from(participants)
+        .where(eq(participants.tournamentId, tournamentId)),
+    ],
+  );
 
   const rules = rulesRows[0] ?? DEFAULT_SCORING_RULES;
 
-  const [matchPointsByParticipant, groupPointsByParticipant, bonusPointsByParticipant] =
-    await Promise.all([
-      sumMatchPoints(tournamentId),
-      sumGroupPoints(tournamentId),
-      sumBonusPoints(tournamentId),
-    ]);
+  const [
+    matchPointsByParticipant,
+    groupPointsByParticipant,
+    bonusPointsByParticipant,
+  ] = await Promise.all([
+    sumMatchPoints(tournamentId),
+    sumGroupPoints(tournamentId),
+    sumBonusPoints(tournamentId),
+  ]);
 
   const participantNames = new Map(
     tournamentParticipants.map((p) => [p.id, p.displayName]),
   );
-  const currentStandings: StandingsInput[] = tournamentParticipants.map((p) => ({
-    participantId: p.id,
-    matchPoints: matchPointsByParticipant.get(p.id) ?? 0,
-    groupRankingPoints: groupPointsByParticipant.get(p.id) ?? 0,
-    bonusPoints: bonusPointsByParticipant.get(p.id) ?? 0,
-  }));
+  const currentStandings: StandingsInput[] = tournamentParticipants.map(
+    (p) => ({
+      participantId: p.id,
+      matchPoints: matchPointsByParticipant.get(p.id) ?? 0,
+      groupRankingPoints: groupPointsByParticipant.get(p.id) ?? 0,
+      bonusPoints: bonusPointsByParticipant.get(p.id) ?? 0,
+    }),
+  );
 
   const preview = computeRecalculationPreview({
     proposedResult: { home: proposedHome, away: proposedAway },
     rules,
-    predictions: predictionRows.map((row) => ({
-      participantId: row.participantId,
-      predicted: { home: row.predictedHome, away: row.predictedAway },
-      previousPoints: row.pointsEarned ?? 0,
-    })),
+    predictions: predictionRows
+      .filter((row) => !row.isDefault)
+      .map((row) => ({
+        participantId: row.participantId,
+        predicted: { home: row.predictedHome, away: row.predictedAway },
+        previousPoints: row.pointsEarned ?? 0,
+      })),
     currentStandings,
     participantNames,
   });
@@ -223,8 +232,14 @@ export async function applyMatchCorrection(
     evidenceRef: formData.get("evidenceRef") || undefined,
   });
   if (!parsed.success) return { status: "error", code: "invalid_input" };
-  const { matchId, tournamentId, proposedHome, proposedAway, reason, evidenceRef } =
-    parsed.data;
+  const {
+    matchId,
+    tournamentId,
+    proposedHome,
+    proposedAway,
+    reason,
+    evidenceRef,
+  } = parsed.data;
   // Unchecked checkboxes are simply absent from FormData; a checked one
   // without an explicit `value` attribute submits "on" (MDN).
   const reversible = formData.get("reversible") === "on";
